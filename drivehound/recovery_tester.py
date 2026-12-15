@@ -6,6 +6,7 @@ from .color_utils import colored_text
 from .ascii_utils import scale_ascii_art
 from .logo import LOGO
 import argparse
+import subprocess
 import sys
 from .file_signatures import FILE_SIGNATURES
 import time
@@ -64,11 +65,33 @@ def setup_logging(log_file="recovery_tester.log"):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="DriveHound file recovery")
     parser.add_argument("--drive", help="Disk image, partition or raw device path")
-    parser.add_argument("--type", choices=sorted(set(FILE_SIGNATURES) | {"tar"}),
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--deleted", action="store_true", help="Recover deleted files via The Sleuth Kit")
+    modes.add_argument("--all-files", action="store_true", help="Recover allocated and deleted files via The Sleuth Kit")
+    modes.add_argument("--type", choices=sorted(set(FILE_SIGNATURES) | {"tar"}),
                         dest="filetype", help="Recover only the selected format")
     parser.add_argument("--output-dir", default="recovered_files",
                         help="Output directory on a separate, healthy disk")
+    parser.add_argument("--offset", type=int, help="Filesystem start sector (TSK modes only)")
+    parser.add_argument("--sector-size", type=int, help="Device sector size in bytes (TSK modes only)")
     args = parser.parse_args(argv)
+
+    if args.deleted or args.all_files:
+        if not args.drive:
+            parser.error("filesystem recovery requires --drive")
+        try:
+            hound = Hound(output_dir=args.output_dir)
+            destination = hound.recover_deleted_files(
+                args.drive, include_allocated=args.all_files,
+                offset=args.offset, sector_size=args.sector_size,
+            )
+        except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+            parser.exit(1, "Recovery failed: {}\n".format(exc))
+        print("Recovery output: {}".format(destination))
+        return
+
+    if args.offset is not None or args.sector_size is not None:
+        parser.error("--offset and --sector-size require --deleted or --all-files")
 
     if args.drive:
         hound = Hound(target_filetype=args.filetype, output_dir=args.output_dir)
