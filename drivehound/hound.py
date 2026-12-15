@@ -7,6 +7,7 @@ from collections import defaultdict
 from .file_signatures import FILE_SIGNATURES
 from .win_drive_tools import open_drive
 from .tar_carver import recover_tar
+from .filesystem import recover_filesystem
 
 class Hound:
     def __init__(self, signatures=FILE_SIGNATURES, 
@@ -61,6 +62,16 @@ class Hound:
         else:
             # No valid signatures, just set a default
             self.max_start_sig_len = 1
+
+    def recover_deleted_files(self, drive, *, include_allocated=False,
+                              offset=None, sector_size=None):
+        """Recover files using filesystem metadata instead of signatures."""
+        if self.target_filetype is not None:
+            raise ValueError("filesystem recovery cannot use a carving filetype")
+        return recover_filesystem(
+            drive, self.output_dir, include_allocated=include_allocated,
+            offset=offset, sector_size=sector_size,
+        )
 
     def recover_files(self, drive):
         """
