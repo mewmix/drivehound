@@ -103,6 +103,9 @@ def open_drive(drive, mode="rb", sector_size=None, chunk_size=None):
         # It's a regular file
         logging.debug(f"Detected regular file: {drive}")
         f = open(drive, mode)
+    elif os.name == "nt" and drive.startswith("\\\\.\\"):
+        # Raw device paths are already fully qualified.
+        f = open(drive, mode)
     elif os.name == "nt":
         # It's a physical drive or other special device
         logging.debug(f"Detected special device on Windows: {drive}")
