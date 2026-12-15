@@ -5,7 +5,9 @@ from .win_drive_tools import list_partitions
 from .color_utils import colored_text
 from .ascii_utils import scale_ascii_art
 from .logo import LOGO
+import argparse
 import sys
+from .file_signatures import FILE_SIGNATURES
 import time
 import logging
 
@@ -59,7 +61,20 @@ def setup_logging(log_file="recovery_tester.log"):
     logger.addHandler(console_handler)
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="DriveHound file recovery")
+    parser.add_argument("--drive", help="Disk image, partition or raw device path")
+    parser.add_argument("--type", choices=sorted(set(FILE_SIGNATURES) | {"tar"}),
+                        dest="filetype", help="Recover only the selected format")
+    parser.add_argument("--output-dir", default="recovered_files",
+                        help="Output directory on a separate, healthy disk")
+    args = parser.parse_args(argv)
+
+    if args.drive:
+        hound = Hound(target_filetype=args.filetype, output_dir=args.output_dir)
+        hound.recover_files(args.drive)
+        return
+
     # Configuration Parameters
     scale = 2
     color = "#00FF00"  # Green
@@ -115,7 +130,8 @@ def main():
             print("Please enter 'y' or 'n'.")
     
     # Initialize Hound and Start Recovery
-    hound = Hound(verbose=True)
+    hound = Hound(verbose=True, target_filetype=args.filetype,
+                  output_dir=args.output_dir)
     
     # Display Progress
     print("Starting recovery...")
