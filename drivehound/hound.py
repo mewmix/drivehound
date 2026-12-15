@@ -6,6 +6,7 @@ import time
 from collections import defaultdict
 from .file_signatures import FILE_SIGNATURES
 from .win_drive_tools import open_drive
+from .tar_carver import recover_tar
 
 class Hound:
     def __init__(self, signatures=FILE_SIGNATURES, 
@@ -38,7 +39,10 @@ class Hound:
                             format='%(asctime)s [%(levelname)s] %(message)s')
 
         # Filter signatures if a target_filetype is specified
-        if self.target_filetype:
+        if self.target_filetype == "tar":
+            # TAR is record-based, not a start/end byte signature.
+            self.signatures = {}
+        elif self.target_filetype:
             if self.target_filetype not in self.signatures:
                 raise ValueError(f"Target filetype '{self.target_filetype}' not in signatures.")
             # Restrict to just that one
@@ -48,7 +52,7 @@ class Hound:
         # We only handle start-signature based carving here. 
         # If a format doesn't have a start signature, it is very tricky to carve reliably.
         valid_signatures = {k: v for k, v in self.signatures.items() if v[0] is not None}
-        if not valid_signatures:
+        if not valid_signatures and self.target_filetype != "tar":
             logging.warning("No signatures with a valid start signature found. Nothing will be carved.")
         self.signatures = valid_signatures
 
@@ -70,6 +74,13 @@ class Hound:
         """
         start_time = time.time()
         files_found = defaultdict(int)
+
+        if self.target_filetype == "tar":
+            with open_drive(
+                drive, mode="rb", sector_size=self.sector_size,
+                chunk_size=self.chunk_size,
+            ) as reader:
+                return recover_tar(reader, self.output_dir)
 
         # If no signatures with start bytes, just return immediately
         if not self.signatures:
